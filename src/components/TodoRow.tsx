@@ -1,6 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type LayoutChangeEvent,
+  type TextLayoutEvent,
+} from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -60,7 +68,10 @@ type Props = {
   animateLayout: boolean;
 };
 
+type Line = { x: number; y: number; width: number; height: number };
+
 const SPRING = { damping: 18, stiffness: 220, mass: 0.9 };
+const STRIKE = 2;
 const layoutAnim = LinearTransition.springify().damping(19).stiffness(170).mass(0.9);
 
 function TodoRowImpl({ item, inToday, theme, today, handlers, dragAbsY, dragTrans, dragScroll, interactive, dragging, animateLayout }: Props) {
@@ -80,6 +91,17 @@ function TodoRowImpl({ item, inToday, theme, today, handlers, dragAbsY, dragTran
   const active = useSharedValue(0);
   const doneP = useSharedValue(item.done ? 1 : 0);
   const crossed = useSharedValue(0);
+  // Where the strike line goes: one bar per line of text. Native sends the
+  // lines (onTextLayout); web only sends the box, which is one line here.
+  const [lines, setLines] = useState<Line[] | null>(null);
+  const [box, setBox] = useState<Line | null>(null);
+  const onTextLayout = useCallback((e: TextLayoutEvent) => {
+    setLines(e.nativeEvent.lines.map(l => ({ x: l.x, y: l.y, width: l.width, height: l.height })));
+  }, []);
+  const onTextBox = useCallback((e: LayoutChangeEvent) => {
+    const { width: w, height: hh } = e.nativeEvent.layout;
+    setBox({ x: 0, y: 0, width: w, height: hh });
+  }, []);
 
   // Keep the visual state in step with the store (undo, rollover, reorder).
   useEffect(() => {
@@ -230,6 +252,12 @@ function TodoRowImpl({ item, inToday, theme, today, handlers, dragAbsY, dragTran
     color: interpolateColor(doneP.value, [0, 1], [baseColor, theme.muted]),
   }));
   const metaStyle = useAnimatedStyle(() => ({ opacity: 1 - doneP.value }));
+  // The strike draws across from the left as the item is completed.
+  const strikeStyle = useAnimatedStyle(() => ({
+    opacity: doneP.value > 0.01 ? 1 : 0,
+    transform: [{ scaleX: doneP.value }],
+  }));
+  const strikes = lines && lines.length ? lines : box ? [box] : [];
 
   const due = item.due ? fmtDue(item.due, today) : '';
 
@@ -243,9 +271,10 @@ function TodoRowImpl({ item, inToday, theme, today, handlers, dragAbsY, dragTran
     >
       <GestureDetector gesture={gesture}>
         <Animated.View style={wrapStyle}>
-          <Animated.View style={[StyleSheet.absoluteFill, styles.redBg, { backgroundColor: theme.red }, bgStyle]}>
-            <Animated.View style={trashStyle}>
-              <TrashIcon color="#FFFFFF" />
+          <Animated.View style={[styles.redBg, { backgroundColor: theme.red }, bgStyle]}>
+            <Animated.View style={[styles.trash, trashStyle]}>
+              <TrashIcon color="#FFFFFF" size={20} />
+              <Text style={styles.trashText}>Delete</Text>
             </Animated.View>
           </Animated.View>
           <Animated.View
@@ -263,16 +292,32 @@ function TodoRowImpl({ item, inToday, theme, today, handlers, dragAbsY, dragTran
               onPress={toggle}
               label={checked ? `Reopen ${item.text}` : `Complete ${item.text}`}
             />
-            {(
-              <Animated.Text
-                onPress={startEdit}
-                suppressHighlighting
-                style={[styles.text, { textDecorationLine: checked ? 'line-through' : 'none' }, textStyle]}
-                testID="row-text"
-              >
-                {item.text}
-              </Animated.Text>
-            )}
+            <Pressable onPress={startEdit} style={styles.textHit} accessible={false}>
+              <View style={styles.textWrap}>
+                <Animated.Text
+                  onPress={startEdit}
+                  suppressHighlighting
+                  onTextLayout={onTextLayout}
+                  onLayout={onTextBox}
+                  style={[styles.text, textStyle]}
+                  testID="row-text"
+                >
+                  {item.text}
+                </Animated.Text>
+                {strikes.map((l, i) => (
+                  <Animated.View
+                    key={i}
+                    pointerEvents="none"
+                    style={[
+                      styles.strike,
+                      { left: l.x, top: l.y + l.height * 0.54 - STRIKE / 2, width: l.width, backgroundColor: theme.muted },
+                      strikeStyle,
+                    ]}
+                    testID="row-strike"
+                  />
+                ))}
+              </View>
+            </Pressable>
             {due ? (
               <Animated.View style={metaStyle} pointerEvents={checked ? 'none' : 'auto'}>
                 <Text style={[styles.due, { color: theme.muted }]}>{due}</Text>
@@ -310,7 +355,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    paddingVertical: 11,
+    paddingVertical: 8,
     paddingHorizontal: 24,
   },
   liftedRow: {
@@ -319,16 +364,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   redBg: {
+    position: 'absolute',
+    left: 10,
+    right: 10,
+    top: 2,
+    bottom: 2,
+    borderRadius: 14,
     alignItems: 'flex-end',
     justifyContent: 'center',
-    paddingRight: 26,
+    paddingRight: 18,
   },
-  text: { flex: 1, fontSize: 17, lineHeight: 23, letterSpacing: -0.2 },
+  trash: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  trashText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  textHit: { flex: 1, alignSelf: 'stretch', justifyContent: 'center' },
+  textWrap: { alignSelf: 'flex-start' },
+  text: { fontSize: 17, lineHeight: 23, letterSpacing: -0.2 },
+  strike: { position: 'absolute', height: STRIKE, borderRadius: STRIKE / 2, transformOrigin: 'left' },
   due: { fontSize: 14, marginLeft: 4 },
   up: { width: 32, height: 32, marginVertical: -4, marginRight: -6, alignItems: 'center', justifyContent: 'center' },
 });
 
-export const ROW_HEADER_SPACING = 72;
+export const ROW_HEADER_SPACING = 44;
 
 export function SectionHeader({
   theme,

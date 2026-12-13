@@ -7,11 +7,13 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { Theme } from '../theme';
+import { GREEN, type Theme } from '../theme';
 import { Glass, type BlurTargetRef } from './Glass';
 import { MoreIcon } from './Icons';
 
 const SPRING = { damping: 15, stiffness: 220, mass: 0.8 };
+/** The update dot: the same green as a completed check. */
+const ACCENT = GREEN;
 
 /**
  * True while `visible`, and for `ms` after it turns false so exit animations
@@ -32,6 +34,16 @@ function useMounted(visible: boolean, ms = 320) {
 
 type Target = BlurTargetRef;
 
+export type MenuItem = {
+  label: string;
+  /** A second, muted line. */
+  sub?: string;
+  /** Draws the label in the accent colour and puts a dot on the button. */
+  attention?: boolean;
+  onPress: () => void;
+  testID?: string;
+};
+
 /** Small glass "..." button with a menu. */
 export function Menu({
   theme,
@@ -39,12 +51,15 @@ export function Menu({
   open,
   onOpenChange,
   items,
+  badge = false,
 }: {
   theme: Theme;
   blurTarget?: Target;
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  items: { label: string; onPress: () => void; testID?: string }[];
+  items: MenuItem[];
+  /** A dot on the button: something in the menu wants attention (an update). */
+  badge?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const p = useSharedValue(0);
@@ -77,6 +92,7 @@ export function Menu({
               <MoreIcon color={theme.ink} />
             </Pressable>
           </Glass>
+          {badge ? <View pointerEvents="none" style={[styles.badge, { borderColor: theme.bg }]} testID="menu-badge" /> : null}
         </Animated.View>
         {menuMounted ? (
         <Animated.View
@@ -84,15 +100,20 @@ export function Menu({
           style={[styles.menuWrap, menuStyle]}
         >
           <Glass theme={theme} radius={24} blurTarget={blurTarget} style={styles.menu}>
-            {items.map(it => (
+            {items.map((it, i) => (
               <Pressable
-                key={it.label}
+                key={it.testID ?? i}
                 onPress={it.onPress}
                 style={({ pressed }) => [styles.item, pressed && { backgroundColor: theme.hair }]}
                 accessibilityRole="menuitem"
+                accessibilityLabel={it.sub ? `${it.label}. ${it.sub}` : it.label}
                 testID={it.testID}
               >
-                <Text style={[styles.itemText, { color: theme.ink }]}>{it.label}</Text>
+                <View style={styles.itemLine}>
+                  {it.attention ? <View style={styles.dot} /> : null}
+                  <Text style={[styles.itemText, { color: theme.ink }]}>{it.label}</Text>
+                </View>
+                {it.sub ? <Text style={[styles.itemSub, { color: theme.muted }]}>{it.sub}</Text> : null}
               </Pressable>
             ))}
           </Glass>
@@ -201,9 +222,22 @@ const styles = StyleSheet.create({
   more: { width: 40, height: 40 },
   moreHit: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   menuWrap: { marginTop: 8, transformOrigin: 'top right' },
-  menu: { width: 232, padding: 6 },
-  item: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 18 },
+  menu: { width: 256, padding: 6 },
+  item: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18 },
+  itemLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   itemText: { fontSize: 17 },
+  itemSub: { fontSize: 13, marginTop: 2 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: ACCENT },
+  badge: {
+    position: 'absolute',
+    top: 1,
+    right: 1,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    borderWidth: 2,
+    backgroundColor: ACCENT,
+  },
   toastWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   toast: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 18, paddingRight: 8, paddingVertical: 8, minHeight: 48 },
   toastText: { fontSize: 15 },

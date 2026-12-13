@@ -33,7 +33,7 @@ describe('Main screen', () => {
   it('renders greeting, subtitle, both sections and the sample items', async () => {
     await setup();
     expect(screen.getByLabelText('Morning, Cle.')).toBeTruthy();
-    expect(screen.getByText('One down. Keep going.')).toBeTruthy();
+    expect(screen.getByText('Good progress. Keep going.')).toBeTruthy();
     expect(screen.getByText('On your mind')).toBeTruthy();
     for (const t of [
       'Reply to the client about the landing page',
@@ -53,13 +53,13 @@ describe('Main screen', () => {
     expect(screen.queryByPlaceholderText('Add another')).toBeNull();
   });
 
-  it('completes an item after the done moment and updates the subtitle', async () => {
+  it('completes an item after the done moment and keeps the subtitle steady', async () => {
     await setup();
     await fireEvent.press(screen.getByLabelText('Complete Write onboarding copy'));
     await act(async () => {
       jest.advanceTimersByTime(600);
     });
-    expect(screen.getByText('Two down. Keep going.')).toBeTruthy();
+    expect(screen.getByText('Good progress. Keep going.')).toBeTruthy();
     expect(screen.getByLabelText('Reopen Write onboarding copy')).toBeTruthy();
   });
 
@@ -157,4 +157,23 @@ describe('Main screen', () => {
     expect(screen.getByText('Light mode')).toBeTruthy();
   });
 
+  it('shows a picture in Today when it is empty', async () => {
+    const s = seed(NOW);
+    await setup({ ...s, items: [] });
+    expect(screen.getByTestId('empty-today-clear')).toBeTruthy();
+    expect(screen.getByText('Things for later land here.')).toBeTruthy();
+  });
+
+  it('points at On your mind when only Today is empty', async () => {
+    const s = seed(NOW);
+    await setup({ ...s, items: s.items.filter(i => !i.today) });
+    expect(screen.getByTestId('empty-today-pick')).toBeTruthy();
+    expect(screen.queryByTestId('empty-today-clear')).toBeNull();
+  });
+
+  it('has an update row in the menu', async () => {
+    await setup();
+    await fireEvent.press(screen.getByTestId('menu-button'));
+    expect(screen.getByText('Check for updates')).toBeTruthy();
+  });
 });

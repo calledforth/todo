@@ -1,6 +1,6 @@
 import { BlurView } from 'expo-blur';
 import type { ComponentRef, ReactNode, RefObject } from 'react';
-import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { PixelRatio, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { Theme } from '../theme';
 
 export type BlurTargetRef = RefObject<ComponentRef<typeof View> | null>;
@@ -15,11 +15,28 @@ type Props = {
 };
 
 /**
+ * Default blur strength. With `blurReduction` below, intensity N blurs like
+ * CSS `blur(Npx)`.
+ */
+export const GLASS_BLUR = 26;
+
+/**
+ * expo-blur's Android blur radius is `intensity / reduction` in raw pixels,
+ * and its default reduction (4) gives a radius of a few dp on a phone: so
+ * faint the glass read as a flat frosted tint. This scale (the one the
+ * openmanager phone app uses) makes intensity N blur about as much as CSS
+ * `blur(Npx)` at any screen density.
+ */
+export function blurReduction(pixelRatio = PixelRatio.get()): number {
+  return (4 * 0.57735) / Math.max(pixelRatio, 1);
+}
+
+/**
  * "Liquid glass" surface: background blur, a light tint, a hairline rim
  * highlight and a soft shadow. On Android the blur reads the BlurTargetView
- * that wraps the page content.
+ * that wraps the page content (see `GlassCanvas`).
  */
-export function Glass({ theme, radius, blurTarget, style, children, intensity = 40 }: Props) {
+export function Glass({ theme, radius, blurTarget, style, children, intensity = GLASS_BLUR }: Props) {
   return (
     <View style={[{ borderRadius: radius, boxShadow: glassShadow(theme) }, style]}>
       <GlassFill theme={theme} radius={radius} blurTarget={blurTarget} intensity={intensity} />
@@ -33,7 +50,7 @@ export function GlassFill({
   theme,
   radius,
   blurTarget,
-  intensity = 40,
+  intensity = GLASS_BLUR,
   rim = true,
 }: {
   theme: Theme;
@@ -51,6 +68,7 @@ export function GlassFill({
           intensity={intensity}
           blurTarget={blurTarget}
           blurMethod={Platform.OS === 'android' && blurTarget ? 'dimezisBlurViewSdk31Plus' : undefined}
+          blurReductionFactor={Platform.OS === 'android' ? blurReduction() : undefined}
         />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.glassTint }]} />
       </View>
@@ -69,3 +87,14 @@ export function GlassFill({
 
 export const glassShadow = (theme: Theme) =>
   theme.mode === 'dark' ? '0px 10px 30px -6px rgba(0,0,0,0.6)' : '0px 10px 30px -8px rgba(0,0,0,0.18)';
+
+/**
+ * The page colour, painted as the blur target's first child. Android's blur
+ * records the target's children only, not the target's own background, so
+ * wherever the page has no content (below a short list, under the add
+ * button) the glass blurred nothing and showed a dark patch. Put this first
+ * inside the BlurTargetView.
+ */
+export function GlassCanvas({ color }: { color: string }) {
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color }]} />;
+}

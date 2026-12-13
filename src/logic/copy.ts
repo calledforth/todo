@@ -15,27 +15,20 @@ export function greeting(hour: number, name = 'Cle'): string {
   return `${word}, ${name}.`;
 }
 
-const WORDS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-
 /**
- * Subtitle under the greeting.
+ * Subtitle under the greeting. It names the state of Today, not a running
+ * count, so it changes only when that state changes (empty, not started,
+ * under way, all done), never on every check-off.
  * open = open items in Today, done = done items in Today.
  */
 export function subtitle(hour: number, open: number, done: number): string {
   const p = periodOf(hour);
-  const evening = p === 'evening' || p === 'late';
   if (open + done === 0) {
-    if (p === 'morning') return 'What do you want to work on today?';
+    if (p === 'morning') return 'What do you want to get done today?';
     if (p === 'afternoon') return 'What do you want to get done this afternoon?';
     return 'Anything for tonight, or call it a day?';
   }
-  if (done === 0) {
-    if (p === 'morning') return 'Good list. Pick one and start.';
-    if (p === 'afternoon') return 'Still time. Pick the next one.';
-    return 'Anything else before you wrap up?';
-  }
-  if (open === 0) return 'All done for today. Add more or take the win.';
-  if (evening) return 'Good progress today. Anything else before you wrap up?';
-  if (done <= 10) return `${WORDS[done - 1]} down. Keep going.`;
+  if (open === 0) return 'All done for today. Take the win.';
+  if (done === 0) return 'Pick one and start.';
   return 'Good progress. Keep going.';
 }

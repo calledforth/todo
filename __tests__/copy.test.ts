@@ -15,30 +15,25 @@ describe('greeting', () => {
 });
 
 describe('subtitle', () => {
-  it('asks what to work on when Today is empty', () => {
-    expect(subtitle(9, 0, 0)).toBe('What do you want to work on today?');
+  it('asks what to get done when Today is empty', () => {
+    expect(subtitle(9, 0, 0)).toBe('What do you want to get done today?');
     expect(subtitle(14, 0, 0)).toBe('What do you want to get done this afternoon?');
     expect(subtitle(20, 0, 0)).toBe('Anything for tonight, or call it a day?');
     expect(subtitle(2, 0, 0)).toBe('Anything for tonight, or call it a day?');
   });
 
   it('nudges to start when nothing is done', () => {
-    expect(subtitle(9, 3, 0)).toBe('Good list. Pick one and start.');
-    expect(subtitle(14, 3, 0)).toBe('Still time. Pick the next one.');
-    expect(subtitle(19, 3, 0)).toBe('Anything else before you wrap up?');
-    expect(subtitle(1, 3, 0)).toBe('Anything else before you wrap up?');
+    expect(subtitle(9, 3, 0)).toBe('Pick one and start.');
+    expect(subtitle(19, 1, 0)).toBe('Pick one and start.');
   });
 
-  it('counts progress with words up to ten', () => {
-    expect(subtitle(9, 2, 1)).toBe('One down. Keep going.');
-    expect(subtitle(14, 2, 2)).toBe('Two down. Keep going.');
-    expect(subtitle(10, 1, 10)).toBe('Ten down. Keep going.');
-    expect(subtitle(10, 1, 11)).toBe('Good progress. Keep going.');
-    expect(subtitle(18, 1, 2)).toBe('Good progress today. Anything else before you wrap up?');
+  it('stays the same while work is under way, whatever the count', () => {
+    const lines = new Set([subtitle(9, 4, 1), subtitle(9, 3, 2), subtitle(9, 1, 4), subtitle(14, 2, 11), subtitle(21, 1, 1)]);
+    expect([...lines]).toEqual(['Good progress. Keep going.']);
   });
 
   it('celebrates when everything is done', () => {
-    expect(subtitle(9, 0, 3)).toBe('All done for today. Add more or take the win.');
-    expect(subtitle(21, 0, 1)).toBe('All done for today. Add more or take the win.');
+    expect(subtitle(9, 0, 3)).toBe('All done for today. Take the win.');
+    expect(subtitle(21, 0, 1)).toBe('All done for today. Take the win.');
   });
 });

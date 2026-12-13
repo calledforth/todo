@@ -27,16 +27,19 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { AddBar, type AddBarHandle } from './components/AddBar';
+import { EmptyToday } from './components/EmptyToday';
+import { GlassCanvas } from './components/Glass';
 import { Greeting } from './components/Greeting';
-import { JumpPill, Menu, Toast } from './components/Overlays';
+import { JumpPill, Menu, Toast, type MenuItem } from './components/Overlays';
 import { Subtitle } from './components/Subtitle';
 import { EmptyLine, SectionHeader, TodoRow, type RowApi, type RowHandlers } from './components/TodoRow';
-import { greeting, subtitle } from './logic/copy';
+import { greeting, periodOf, subtitle } from './logic/copy';
 import { appToday, parseDate, toKey, type DateKey } from './logic/dates';
 import { dropTarget, HEADER_ID, landingOffset, shiftsFor, type DropTarget, type FlatEl } from './logic/reorder';
 import { counts, empty, mindItems, newItem, reducer, rollover, todayItems, type Item, type State } from './logic/store';
 import { loadMode, loadState, saveMode, saveState } from './storage';
 import { themeFor, type Mode } from './theme';
+import { updateRow, useUpdater } from './updates/updater';
 
 type ToastState = { key: number; msg: string; action?: string } | null;
 type DragSession = { id: string; els: FlatEl[]; h: number; target: DropTarget | null };
@@ -355,7 +358,10 @@ export default function Main({ initialState, now: fixedNow }: { initialState?: S
 
   // ---------- menu ----------
   const [menuOpen, setMenuOpen] = useState(false);
-  const menuItems = [
+  // Tests pass a fixed state and clock: no background checks there.
+  const update = useUpdater(!initialState);
+  const updateView = updateRow(update.state);
+  const menuItems: MenuItem[] = [
     {
       label: mode === 'dark' ? 'Light mode' : 'Dark mode',
       testID: 'menu-mode',
@@ -364,6 +370,16 @@ export default function Main({ initialState, now: fixedNow }: { initialState?: S
         setModeOverride(m);
         saveMode(m);
         setMenuOpen(false);
+      },
+    },
+    {
+      label: updateView.label,
+      sub: updateView.sub,
+      attention: updateView.attention,
+      testID: 'menu-update',
+      // Stays open so the row can show the check and the download.
+      onPress: () => {
+        update.act();
       },
     },
   ];
@@ -394,11 +410,12 @@ export default function Main({ initialState, now: fixedNow }: { initialState?: S
     <View style={[styles.fill, { backgroundColor: theme.bg }]}>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
       <BlurTargetView ref={blurTarget} style={[styles.fill, { backgroundColor: theme.bg }]}>
+        <GlassCanvas color={theme.bg} />
         <Animated.ScrollView
           ref={scrollRef}
           scrollEnabled={scrollEnabled}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingTop: insets.top + 64 }}
+          contentContainerStyle={{ paddingTop: insets.top + 14 }}
           onLayout={e => {
             viewportH.value = e.nativeEvent.layout.height;
             maxScroll.value = Math.max(0, contentH.value - e.nativeEvent.layout.height);
@@ -410,7 +427,10 @@ export default function Main({ initialState, now: fixedNow }: { initialState?: S
           testID="scroll"
         >
           <View style={styles.head}>
-            <Greeting key={state.day} text={greeting(hour)} color={theme.ink} />
+            {/* On the menu button's line, clear of it. */}
+            <View style={styles.greeting}>
+              <Greeting key={state.day} text={greeting(hour)} color={theme.ink} />
+            </View>
             <Subtitle text={subtitle(hour, c.open, c.done)} color={theme.muted} />
           </View>
           <View
@@ -421,6 +441,7 @@ export default function Main({ initialState, now: fixedNow }: { initialState?: S
             }}
           >
             {T.map(i => renderRow(i, true))}
+            {T.length === 0 ? <EmptyToday kind={M.length ? 'pick' : 'clear'} period={periodOf(hour)} theme={theme} /> : null}
             <SectionHeader
               theme={theme}
               shift={headerShift}
@@ -431,7 +452,9 @@ export default function Main({ initialState, now: fixedNow }: { initialState?: S
               }}
             />
             {M.map(i => renderRow(i, false))}
-            {M.length === 0 ? <EmptyLine text="Nothing else. Clear head." theme={theme} /> : null}
+            {M.length === 0 ? (
+              <EmptyLine text={T.length ? 'Nothing else. Clear head.' : 'Things for later land here.'} theme={theme} />
+            ) : null}
           </View>
           <Animated.View style={spacerStyle} />
         </Animated.ScrollView>
@@ -445,7 +468,14 @@ export default function Main({ initialState, now: fixedNow }: { initialState?: S
       />
       <Toast theme={theme} blurTarget={blurTarget} toast={toast} onAction={onToastAction} />
       <AddBar ref={addRef} theme={theme} today={today} blurTarget={blurTarget} keyboardHeight={keyboard.height} onAdd={onAdd} onSave={onSave} />
-      <Menu theme={theme} blurTarget={blurTarget} open={menuOpen} onOpenChange={setMenuOpen} items={menuItems} />
+      <Menu
+        theme={theme}
+        blurTarget={blurTarget}
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
+        items={menuItems}
+        badge={updateView.attention}
+      />
     </View>
   );
 }
@@ -453,5 +483,6 @@ export default function Main({ initialState, now: fixedNow }: { initialState?: S
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   head: { paddingHorizontal: 24 },
-  list: { marginTop: 28 },
+  greeting: { marginRight: 40, minHeight: 40, justifyContent: 'center' },
+  list: { marginTop: 20 },
 });

@@ -41,8 +41,9 @@ type Props = {
 export type AddBarHandle = { openEdit: (item: Item) => void };
 
 const FAB = 60;
-const SIDE = 10; // gap between the open sheet and the screen edge
-const ROW = 40; // extra height for the tools row and for the date strip
+const OPEN = 64; // height of the open bar's first line
+const SIDE = 6; // gap between the open bar and the screen edge
+const ROW = 42; // extra height for the tools row and for the date strip
 const MORPH = { damping: 17, stiffness: 190, mass: 0.9 };
 const POP = { damping: 9, stiffness: 260, mass: 0.7 };
 
@@ -52,8 +53,8 @@ const POP = { damping: 9, stiffness: 260, mass: 0.7 };
 export const AddBar = forwardRef<AddBarHandle, Props>(function AddBar({ theme, today, blurTarget, keyboardHeight, onAdd, onSave }, ref) {
   const insets = useSafeAreaInsets();
   const { width: W } = useWindowDimensions();
-  const openW = Math.min(W - 2 * SIDE, 560);
-  const glassH = FAB + 2 * ROW + 24;
+  const openW = Math.min(W - 2 * SIDE, 640);
+  const glassH = OPEN + 2 * ROW + 24;
 
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
@@ -81,7 +82,7 @@ export const AddBar = forwardRef<AddBarHandle, Props>(function AddBar({ theme, t
   const days = useMemo(() => nextDays(today, 14), [today]);
 
   useEffect(() => {
-    h.value = withSpring(open ? FAB + (toolsOn ? ROW : 0) + (stripOn ? ROW : 0) : FAB, MORPH);
+    h.value = withSpring(open ? OPEN + (toolsOn ? ROW : 0) + (stripOn ? ROW : 0) : FAB, MORPH);
   }, [open, toolsOn, stripOn, h]);
 
   useEffect(() => {
@@ -188,17 +189,17 @@ export const AddBar = forwardRef<AddBarHandle, Props>(function AddBar({ theme, t
 
   const barStyle = useAnimatedStyle(() => {
     const p = openP.value;
-    const openBottom = Math.max(keyboardHeight.value, openBottomBase) + 10;
+    const openBottom = Math.max(keyboardHeight.value, openBottomBase) + 8;
     return {
       right: closedRight + (SIDE - closedRight) * p,
       bottom: closedBottom + (openBottom - closedBottom) * p,
       width: Math.max(FAB, Math.min(openW, FAB + (openW - FAB) * p)),
       height: h.value,
-      borderRadius: 30 + (26 - 30) * Math.min(1, p),
+      borderRadius: 30 + (28 - 30) * Math.min(1, p),
       transform: [{ scale: press.value }, { scaleX: sx.value }, { scaleY: sy.value }],
     };
   });
-  const radiusStyle = useAnimatedStyle(() => ({ borderRadius: 30 + (26 - 30) * Math.min(1, openP.value) }));
+  const radiusStyle = useAnimatedStyle(() => ({ borderRadius: 30 + (28 - 30) * Math.min(1, openP.value) }));
   const plusStyle = useAnimatedStyle(() => ({
     opacity: interpolate(openP.value, [0, 0.5], [1, 0], 'clamp'),
     transform: [{ rotate: `${openP.value * 135}deg` }, { scale: 1 - 0.4 * Math.min(1, openP.value) }],
@@ -207,9 +208,10 @@ export const AddBar = forwardRef<AddBarHandle, Props>(function AddBar({ theme, t
     opacity: interpolate(openP.value, [0.35, 1], [0, 1], 'clamp'),
     height: h.value,
   }));
-  const sendStyle = useAnimatedStyle(() => ({
+  // The send button is always there; it fills in once there is text.
+  const sendFill = useAnimatedStyle(() => ({
     opacity: sendP.value,
-    transform: [{ scale: 0.5 + 0.5 * sendP.value }],
+    transform: [{ scale: 0.6 + 0.4 * sendP.value }],
   }));
 
   return (
@@ -292,18 +294,20 @@ export const AddBar = forwardRef<AddBarHandle, Props>(function AddBar({ theme, t
             >
               <CalIcon color={stripOn ? theme.bg : theme.muted} />
             </Pressable>
-            <Animated.View style={[styles.sendWrap, sendStyle]}>
-              <Pressable
-                onPress={submit}
-                disabled={!hasText}
-                style={[styles.send, { backgroundColor: theme.ink }]}
-                accessibilityRole="button"
-                accessibilityLabel={editId ? 'Save' : 'Add'}
-                testID="send"
-              >
+            <Pressable
+              onPress={submit}
+              disabled={!hasText}
+              style={({ pressed }) => [styles.send, { backgroundColor: theme.hair }, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel={editId ? 'Save' : 'Add'}
+              accessibilityState={{ disabled: !hasText }}
+              testID="send"
+            >
+              {editId ? <CheckIcon color={theme.muted} /> : <UpIcon color={theme.muted} width={2.2} />}
+              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.sendFill, { backgroundColor: theme.ink }, sendFill]}>
                 {editId ? <CheckIcon color={theme.bg} /> : <UpIcon color={theme.bg} width={2.2} />}
-              </Pressable>
-            </Animated.View>
+              </Animated.View>
+            </Pressable>
           </View>
 
           {toolsOn ? (
@@ -390,10 +394,10 @@ const styles = StyleSheet.create({
   plus: { position: 'absolute', right: 0, bottom: 0, width: FAB, height: FAB, alignItems: 'center', justifyContent: 'center' },
   glass: { position: 'absolute', right: 0, bottom: 0 },
   form: { position: 'absolute', right: 0, top: 0, paddingTop: 12, paddingLeft: 20, paddingRight: 12, overflow: 'hidden' },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 36 },
-  input: { flex: 1, fontSize: 17, padding: 0, margin: 0, height: 36 },
-  tools: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, height: 32 },
-  stripWrap: { marginTop: 8, height: 32, marginLeft: -20, marginRight: -12 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40 },
+  input: { flex: 1, fontSize: 18, padding: 0, margin: 0, height: 40 },
+  tools: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, height: 32 },
+  stripWrap: { marginTop: 10, height: 32, marginLeft: -20, marginRight: -12 },
   strip: { gap: 6, paddingLeft: 20, paddingRight: 12 },
   pill: {
     height: 32,
@@ -403,9 +407,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  calBtn: { width: 36, height: 36, borderRadius: 18, paddingHorizontal: 0, justifyContent: 'center' },
-  sendWrap: { marginLeft: 6 },
+  calBtn: { width: 40, height: 40, borderRadius: 20, paddingHorizontal: 0, justifyContent: 'center' },
   pillText: { fontSize: 14 },
   pressed: { transform: [{ scale: 0.92 }] },
-  send: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  send: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  sendFill: { borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });
