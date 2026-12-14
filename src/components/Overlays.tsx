@@ -77,7 +77,7 @@ export function Menu({
   return (
     <>
       {open ? <Pressable style={StyleSheet.absoluteFill} onPress={() => onOpenChange(false)} testID="menu-scrim" /> : null}
-      <View style={[styles.top, { top: insets.top + 14 }]} pointerEvents="box-none">
+      <View style={[styles.top, { top: insets.top + 28 }]} pointerEvents="box-none">
         <Animated.View style={btnStyle}>
           <Glass theme={theme} radius={20} blurTarget={blurTarget} style={styles.more}>
             <Pressable

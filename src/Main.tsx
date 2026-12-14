@@ -14,10 +14,8 @@ import {
 } from 'react-native';
 import Animated, {
   scrollTo,
-  useAnimatedKeyboard,
   useAnimatedReaction,
   useAnimatedRef,
-  useAnimatedStyle,
   useFrameCallback,
   useScrollOffset,
   useSharedValue,
@@ -142,7 +140,6 @@ export default function Main({ initialState, now: fixedNow }: { initialState?: S
   const listTop = useRef(0);
   const jumpThreshold = useSharedValue(-1);
   const [jumpOn, setJumpOn] = useState(false);
-  const keyboard = useAnimatedKeyboard({ isStatusBarTranslucentAndroid: true, isNavigationBarTranslucentAndroid: true });
 
   useAnimatedReaction(
     () => jumpThreshold.value > 0 && scrollY.value > jumpThreshold.value,
@@ -157,7 +154,6 @@ export default function Main({ initialState, now: fixedNow }: { initialState?: S
     jumpThreshold.value = listTop.current + hy.y - insets.top - 54;
   }, [insets.top, jumpThreshold]);
 
-  const spacerStyle = useAnimatedStyle(() => ({ height: 150 + keyboard.height.value }));
 
   // ---------- rows, layout registry, editing ----------
   const layouts = useRef(new Map<string, { y: number; h: number }>());
@@ -415,7 +411,7 @@ export default function Main({ initialState, now: fixedNow }: { initialState?: S
           ref={scrollRef}
           scrollEnabled={scrollEnabled}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingTop: insets.top + 14 }}
+          contentContainerStyle={{ paddingTop: insets.top + 28 }}
           onLayout={e => {
             viewportH.value = e.nativeEvent.layout.height;
             maxScroll.value = Math.max(0, contentH.value - e.nativeEvent.layout.height);
@@ -456,7 +452,7 @@ export default function Main({ initialState, now: fixedNow }: { initialState?: S
               <EmptyLine text={T.length ? 'Nothing else. Clear head.' : 'Things for later land here.'} theme={theme} />
             ) : null}
           </View>
-          <Animated.View style={spacerStyle} />
+          <View style={{ height: 150 }} />
         </Animated.ScrollView>
       </BlurTargetView>
 
@@ -467,7 +463,7 @@ export default function Main({ initialState, now: fixedNow }: { initialState?: S
         onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
       />
       <Toast theme={theme} blurTarget={blurTarget} toast={toast} onAction={onToastAction} />
-      <AddBar ref={addRef} theme={theme} today={today} blurTarget={blurTarget} keyboardHeight={keyboard.height} onAdd={onAdd} onSave={onSave} />
+      <AddBar ref={addRef} theme={theme} today={today} blurTarget={blurTarget} onAdd={onAdd} onSave={onSave} />
       <Menu
         theme={theme}
         blurTarget={blurTarget}

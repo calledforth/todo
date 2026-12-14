@@ -9,7 +9,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import type { Period } from '../logic/copy';
 import type { Theme } from '../theme';
 
@@ -40,7 +40,7 @@ export function EmptyToday({ kind, period, theme }: { kind: EmptyKind; period: P
   return (
     <Animated.View entering={FadeIn.duration(420)} style={styles.wrap} testID={`empty-today-${kind}`}>
       <View style={styles.art}>
-        {kind === 'pick' ? <Stack theme={theme} /> : night ? <Moon theme={theme} /> : <Sun theme={theme} />}
+        {kind === 'pick' ? <Stack theme={theme} /> : <Landscape theme={theme} period={period} />}
       </View>
       <Text style={[styles.title, { color: theme.inkSoft }]}>{title}</Text>
       <Text style={[styles.sub, { color: theme.muted }]}>{sub}</Text>
@@ -48,55 +48,51 @@ export function EmptyToday({ kind, period, theme }: { kind: EmptyKind; period: P
   );
 }
 
-function Horizon({ theme }: { theme: Theme }) {
-  return (
-    <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={StyleSheet.absoluteFill}>
-      <Line x1={18} y1={84} x2={W - 18} y2={84} stroke={theme.faint} strokeWidth={1.5} strokeLinecap="round" />
-      <Line x1={62} y1={94} x2={W - 62} y2={94} stroke={theme.faint} strokeWidth={1.5} strokeLinecap="round" opacity={0.7} />
-      <Line x1={88} y1={103} x2={W - 88} y2={103} stroke={theme.faint} strokeWidth={1.5} strokeLinecap="round" opacity={0.45} />
-    </Svg>
-  );
-}
-
-function Sun({ theme }: { theme: Theme }) {
-  const p = useBreath(3200);
-  const rise = useAnimatedStyle(() => ({ transform: [{ translateY: 4 - p.value * 6 }] }));
-  const rays = useAnimatedStyle(() => ({ opacity: 0.55 + p.value * 0.45, transform: [{ rotate: `${p.value * 12}deg` }] }));
-  const R = 24;
-  const cx = W / 2;
-  const cy = 84;
+// The same little valley in changing light, with a different sky each time.
+function Landscape({ theme, period }: { theme: Theme; period: Period }) {
+  const night = period === 'evening' || period === 'late';
+  const dark = theme.mode === 'dark';
+  const morning = period === 'morning';
+  const hills = night ? ['#A59ACA', '#706FA6'] : ['#93BEB8', '#518F87'];
+  const light = { morning: '#FFAD76', afternoon: '#F4BC53', evening: '#EA9DA2', late: '#969BE8' }[period];
+  const p = useBreath(4800);
+  const drift = useAnimatedStyle(() => ({ transform: [{ translateX: p.value * 6 - 3 }] }));
+  const x = morning ? 90 : 130;
   return (
     <View style={styles.canvas}>
-      {/* Clipped at the horizon: only the part above it shows. */}
-      <View style={[styles.clip, { height: cy }]}>
-        <Animated.View style={[StyleSheet.absoluteFill, rays]}>
-          <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
-            {Array.from({ length: 9 }, (_, i) => {
-              const a = Math.PI + (i * Math.PI) / 8;
-              const r1 = R + 10;
-              const r2 = R + 18;
-              return (
-                <Line
-                  key={i}
-                  x1={cx + Math.cos(a) * r1}
-                  y1={cy + Math.sin(a) * r1}
-                  x2={cx + Math.cos(a) * r2}
-                  y2={cy + Math.sin(a) * r2}
-                  stroke={theme.muted}
-                  strokeWidth={1.6}
-                  strokeLinecap="round"
-                />
-              );
-            })}
+      <Svg width={W} height={H}>
+        <Defs>
+          <LinearGradient id="sky" x1="0%" y1="0%" x2="0%" y2="100%">
+            <Stop offset="0%" stopColor={light} stopOpacity={0.22} />
+            <Stop offset="100%" stopColor={light} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Circle cx={x} cy={56} r={44} fill="url(#sky)" />
+        {night ? (
+          <Path d="M130 28a20 20 0 1 0 20 28 21 21 0 0 1-20-28Z" fill={dark ? '#FFE1A4' : '#E5AC56'} />
+        ) : (
+          <Circle cx={x} cy={morning ? 65 : 46} r={19} fill={light} />
+        )}
+        <Path d="M14 85Q39 83 68 65T127 68Q164 84 206 85Z" fill={hills[0]} opacity={0.52} />
+        <Path d="M47 85C94 85 121 47 159 66Q190 84 206 85Z" fill={hills[1]} opacity={dark ? 0.92 : 0.76} />
+        <Path d="M19 85Q55 61 98 85Z" fill={hills[1]} />
+        <Path d="M36 90H81M124 90H179M91 97H140" stroke={hills[0]} strokeWidth={2} strokeLinecap="round" opacity={0.6} />
+        <Path d="M94 90H111M104 94H113" stroke={light} strokeWidth={2} strokeLinecap="round" />
+      </Svg>
+      {night ? (
+        <>
+          <Star x={67} y={37} r={5} delay={0} theme={theme} />
+          <Star x={96} y={22} r={3} delay={500} theme={theme} />
+          <Star x={174} y={47} r={4} delay={1100} theme={theme} />
+        </>
+      ) : (
+        <Animated.View style={[StyleSheet.absoluteFill, drift]}>
+          <Svg width={W} height={H}>
+            <Path d="M54 39q6 0 9 5 2-6 9-7M76 29q5 0 7 4 2-5 7-5" stroke={theme.inkSoft} strokeWidth={1.8} strokeLinecap="round" fill="none" />
+            <Path d="M149 51h34a8 8 0 0 0-10-6 10 10 0 0 0-19 1q-5 0-5 5" fill={dark ? '#A9CAD7' : '#D5E7ED'} />
           </Svg>
         </Animated.View>
-        <Animated.View style={[StyleSheet.absoluteFill, rise]}>
-          <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
-            <Circle cx={cx} cy={cy} r={R} fill={theme.soft} stroke={theme.muted} strokeWidth={1.6} />
-          </Svg>
-        </Animated.View>
-      </View>
-      <Horizon theme={theme} />
+      )}
     </View>
   );
 }
@@ -107,35 +103,9 @@ function Star({ x, y, r, delay, theme }: { x: number; y: number; r: number; dela
   return (
     <Animated.View style={[styles.star, { left: x - r, top: y - r, width: r * 2, height: r * 2 }, style]}>
       <Svg width={r * 2} height={r * 2} viewBox="0 0 10 10">
-        <Path d="M5 0.5L6.1 3.9 9.5 5 6.1 6.1 5 9.5 3.9 6.1 0.5 5 3.9 3.9Z" fill={theme.muted} />
+        <Path d="M5 0.5L6.1 3.9 9.5 5 6.1 6.1 5 9.5 3.9 6.1 0.5 5 3.9 3.9Z" fill={theme.mode === 'dark' ? '#FFE1A4' : '#9384BE'} />
       </Svg>
     </Animated.View>
-  );
-}
-
-function Moon({ theme }: { theme: Theme }) {
-  const p = useBreath(3600);
-  const float = useAnimatedStyle(() => ({ transform: [{ translateY: -p.value * 4 }] }));
-  return (
-    <View style={styles.canvas}>
-      <Animated.View style={[StyleSheet.absoluteFill, float]}>
-        <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
-          {/* A crescent: a disc with a second, offset disc taken out of it. */}
-          <Path
-            d="M122 22a26 26 0 1 0 14 47.5A22 22 0 0 1 122 22z"
-            fill={theme.soft}
-            stroke={theme.muted}
-            strokeWidth={1.6}
-            strokeLinejoin="round"
-          />
-        </Svg>
-      </Animated.View>
-      <Star x={60} y={30} r={5} delay={0} theme={theme} />
-      <Star x={164} y={22} r={4} delay={500} theme={theme} />
-      <Star x={178} y={58} r={3.5} delay={1100} theme={theme} />
-      <Star x={44} y={64} r={3} delay={800} theme={theme} />
-      <Horizon theme={theme} />
-    </View>
   );
 }
 
@@ -169,7 +139,7 @@ function Stack({ theme }: { theme: Theme }) {
       <Animated.View style={[StyleSheet.absoluteFill, lift]}>
         <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
           <Rect x={(W - 168) / 2} y={48} width={168} height={28} rx={14} fill={theme.bg} stroke={theme.muted} strokeWidth={1.4} />
-          <Circle cx={(W - 168) / 2 + 16} cy={62} r={5.5} fill="none" stroke={theme.muted} strokeWidth={1.5} />
+          <Circle cx={(W - 168) / 2 + 16} cy={62} r={5.5} fill="#F7CE80" stroke="#F7CE80" strokeWidth={1.5} />
           <Line x1={(W - 168) / 2 + 30} y1={62} x2={(W - 168) / 2 + 118} y2={62} stroke={theme.muted} strokeWidth={3} strokeLinecap="round" />
         </Svg>
       </Animated.View>
@@ -177,7 +147,7 @@ function Stack({ theme }: { theme: Theme }) {
         <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
           <Path
             d={`M${W / 2} 36V12M${W / 2 - 8} 20L${W / 2} 12l8 8`}
-            stroke={theme.ink}
+            stroke="#579D92"
             strokeWidth={2}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -190,10 +160,9 @@ function Stack({ theme }: { theme: Theme }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', paddingTop: 8, paddingBottom: 4, paddingHorizontal: 24 },
+  wrap: { alignItems: 'center', paddingTop: 20, paddingBottom: 4, paddingHorizontal: 24 },
   art: { width: W, height: H },
   canvas: { width: W, height: H },
-  clip: { position: 'absolute', left: 0, right: 0, top: 0, overflow: 'hidden' },
   star: { position: 'absolute' },
   title: { marginTop: 14, fontSize: 17, lineHeight: 23, fontWeight: '600', letterSpacing: -0.2 },
   sub: { marginTop: 3, fontSize: 15, lineHeight: 21, textAlign: 'center' },

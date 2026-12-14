@@ -125,7 +125,7 @@ export function parseDate(text: string, today: Date = appToday()): ParsedDate | 
     const start = m.index + m[1].length;
     const end = m.index + m[0].length;
     const clean = (text.slice(0, start) + text.slice(end))
-      .replace(/\s{2,}/g, ' ')
+      .replace(/[ \t]{2,}/g, ' ')
       .replace(/[\s,]+$/, '')
       .trim();
     return { due: toKey(d), clean, phrase: text.slice(start, end) };

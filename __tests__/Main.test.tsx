@@ -78,11 +78,29 @@ describe('Main screen', () => {
     // Date chip shows the long date; Today toggle is on by default.
     expect(screen.getByText('Friday')).toBeTruthy();
     expect(screen.getByTestId('today-toggle').props.accessibilityState).toEqual({ checked: true });
-    await fireEvent(input, 'submitEditing');
+    await fireEvent.press(screen.getByTestId('send'));
     expect(screen.getByText('Send invoice')).toBeTruthy();
     expect(screen.getByText('Fri')).toBeTruthy();
     // The bar stays open and is cleared for the next item.
     expect(screen.getByTestId('add-input').props.value).toBe('');
+  });
+
+  it('keeps line breaks when adding, detecting a date and editing', async () => {
+    await setup();
+    await fireEvent.press(screen.getByTestId('fab'));
+    const input = screen.getByTestId('add-input');
+    expect(input.props.multiline).toBe(true);
+    expect(input.props.submitBehavior).toBe('newline');
+    const text = 'Agenda\n\nReview notes';
+    await fireEvent.changeText(input, text + ' tomorrow');
+    await fireEvent.press(screen.getByTestId('send'));
+    await fireEvent.press(screen.getByTestId('scrim'));
+    await fireEvent.press(screen.getByText('Agenda Review notes'));
+    expect(screen.getByTestId('add-input').props.value).toBe(text);
+    await fireEvent.changeText(screen.getByTestId('add-input'), text + '\nDiscuss');
+    await fireEvent.press(screen.getByTestId('send'));
+    await fireEvent.press(screen.getByText('Agenda Review notes Discuss'));
+    expect(screen.getByTestId('add-input').props.value).toBe(text + '\nDiscuss');
   });
 
   it('adds to On your mind when the Today toggle is off, and dates can be dropped', async () => {

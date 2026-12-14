@@ -63,12 +63,12 @@ export function GlassFill({
     <>
       <View style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]} pointerEvents="none">
         <BlurView
-          style={StyleSheet.absoluteFill}
+          style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
           tint={theme.mode === 'dark' ? 'dark' : 'light'}
           intensity={intensity}
           blurTarget={blurTarget}
-          blurMethod={Platform.OS === 'android' && blurTarget ? 'dimezisBlurViewSdk31Plus' : undefined}
-          blurReductionFactor={Platform.OS === 'android' ? blurReduction() : undefined}
+          blurMethod={Platform.OS === 'android' && blurTarget ? 'dimezisBlurView' : undefined}
+          blurReductionFactor={Platform.OS === 'android' ? Platform.Version < 31 ? 4 : blurReduction() : undefined}
         />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.glassTint }]} />
       </View>
